@@ -114,6 +114,11 @@ cargo update borsh-derive@1.6.0 --precise 1.5.1
 
 ## 实用命令
 
+参考网址： https://learnblockchain.cn/article/23105?course_id=94
+
+https://learnblockchain.cn/article/23104?course_id=94
+
+
 获取配置：solana config get
 
 solana区块链网络，其实就是不同的集群对外暴露的url。主要是
