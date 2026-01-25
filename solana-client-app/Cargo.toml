@@ -1,0 +1,16 @@
+[package]
+name = "solana-client-app"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+solana-sdk = "1.18"
+solana-client = "1.18"
+# 如果你的程序使用 Borsh 序列化数据
+borsh = "1.0"
+solana-transaction-status = "1.18" # 新增
+anyhow = "1.0"
+axum = "0.7"
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
