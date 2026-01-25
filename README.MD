@@ -19,8 +19,11 @@ curl --proto '=https' --tlsv1.2 -sSfL https://solana-install.solana.workers.dev 
  rustc --version && solana --version && anchor --version && surfpool --version
 
 rustc 1.92.0 (ded5c06cf 2025-12-08)
+
 solana-cli 3.0.10 (src:96c3a851; feat:3604001754, client:Agave)
+
 anchor-cli 0.32.1
+
 surfpool 1.0.0
 
 ## 1. 智能合约 (pxsol-ss)
@@ -38,8 +41,11 @@ cargo build-sbf -- -Znext-lockfile-bump
 降版本，一个一个降，降一个编译一下
 
 cargo update -p blake3 --precise 1.5.5
+
 cargo update toml_parser --precise 1.0.5
+
 cargo update -p indexmap --precise 2.2.6
+
 cargo update borsh-derive@1.6.0 --precise 1.5.1
 
 *注：编译成功后，生成的二进制文件位于 `target/deploy/pxsol_ss.so`。*
@@ -114,7 +120,8 @@ cargo update borsh-derive@1.6.0 --precise 1.5.1
 
 ## 实用命令
 
-参考网址： https://learnblockchain.cn/article/23105?course_id=94
+
+程序参考网址： https://learnblockchain.cn/article/23105?course_id=94
 
 https://learnblockchain.cn/article/23104?course_id=94
 
@@ -122,15 +129,24 @@ https://learnblockchain.cn/article/23104?course_id=94
 获取配置：solana config get
 
 solana区块链网络，其实就是不同的集群对外暴露的url。主要是
+
 solana config set --url mainnet-beta #设置为主网络
+
 solana config set --url devnet #设置为开发网络
+
 solana config set --url localhost #设置为本地网络
+
 solana config set --url testnet #设置为测试网络
 
-简写命令如下，其实就是 u (url) 加上网络的首写字母，：
+
+简写命令如下，其实就是 u (url) 加上网络的首写字母：
+
 solana config set -um # For mainnet-beta
+
 solana config set -ud # For devnet
+
 solana config set -ul # For localhost
+
 solana config set -ut # For testnet
 
 ## 效果图
