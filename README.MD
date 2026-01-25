@@ -127,3 +127,9 @@ solana config set -um # For mainnet-beta
 solana config set -ud # For devnet
 solana config set -ul # For localhost
 solana config set -ut # For testnet
+
+## 效果图
+
+
+![写入数据](./write-data.png)
+![读取数据](./read-data.png)    
