@@ -1,65 +1,122 @@
-use solana_program::{self as sp, sysvar::Sysvar};
-sp::entrypoint!(process_instruction);
+#![allow(unexpected_cfgs)]
 
+use solana_program::sysvar::Sysvar;
 
-pub fn process_instruction(
-    program_id: &sp::pubkey::Pubkey,
-    accounts: &[sp::account_info::AccountInfo],
+solana_program::entrypoint!(process_instruction);
+
+pub fn process_instruction_mint(
+    program_id: &solana_program::pubkey::Pubkey,
+    accounts: &[solana_program::account_info::AccountInfo],
     data: &[u8],
-) -> sp::entrypoint::ProgramResult {
-    // 将字节数组转为 &str
-    match std::str::from_utf8(data) {
-        Ok(v) => sp::msg!("写入数据: {}", v),
-        Err(e) => sp::msg!("无效的 UTF-8 数据: {}", e),
-    }
+) -> solana_program::entrypoint::ProgramResult {
 
     let accounts_iter = &mut accounts.iter();
-    // 获取用户账户（付款人/签名者）
-    let account_user = sp::account_info::next_account_info(accounts_iter)?;
-    // 获取数据账户（PDA，用于存储数据）
-    let account_data = sp::account_info::next_account_info(accounts_iter)?;
-    // 跳过后续账户（通常是 System Program）
-    let _ = sp::account_info::next_account_info(accounts_iter)?;
-    let _ = sp::account_info::next_account_info(accounts_iter)?;
+    let account_user = solana_program::account_info::next_account_info(accounts_iter)?;
+    let account_user_pda = solana_program::account_info::next_account_info(accounts_iter)?;
+    let _ = solana_program::account_info::next_account_info(accounts_iter)?; // Program system
+    let _ = solana_program::account_info::next_account_info(accounts_iter)?; // Program sysvar rent
 
-    // 计算存储当前数据长度所需的最小免租金（Rent-Exempt）余额
-    let rent_exemption = sp::rent::Rent::get()?.minimum_balance(data.len());
+    solana_program::msg!("开始铸造:{}",*account_user.key);    
 
-    // 1. 这里的种子必须和客户端 Pubkey::find_program_address 里的完全一致
-    let seed_prefix = b"my_pda"; 
-    // 计算预期的 PDA 地址和 bump 种子，用于后续签名或验证
-    let (expected_pda, bump_seed) = sp::pubkey::Pubkey::find_program_address(
-        &[seed_prefix, account_user.key.as_ref()], 
-        program_id
-    );
+    // Only Ada can mint more Thai Baht.
+    assert_eq!(*account_user.key, solana_program::pubkey!("9dAVpTx9gGYW9rbGtUUYdGVqhXacS2wYCWS7CJW9B6rq"));
 
-    // 如果数据账户的 Lamports 为 0，说明账户尚未创建
-    if **account_data.try_borrow_lamports().unwrap() ==0 {
-        // 使用 PDA 种子签名，通过 CPI 调用系统程序创建账户
-        sp::program::invoke_signed(&sp::system_instruction::create_account(
-            account_user.key, account_data.key, rent_exemption, data.len() as u64, program_id)
-            , accounts, &[&[seed_prefix,&account_user.key.to_bytes(),&[bump_seed]]],)?;
-
-        // 将数据写入新创建的账户
-        account_data.data.borrow_mut().copy_from_slice(data);
-        return Ok(());
+    // Data account is not initialized. Create an account and write data into it.
+    if **account_user_pda.try_borrow_lamports().unwrap() == 0 {
+        let rent_exemption = solana_program::rent::Rent::get()?.minimum_balance(8);
+        let bump_seed =
+            solana_program::pubkey::Pubkey::find_program_address(&[&account_user.key.to_bytes()], program_id).1;
+        solana_program::program::invoke_signed(
+            &solana_program::system_instruction::create_account(
+                account_user.key,
+                account_user_pda.key,
+                rent_exemption,
+                8,
+                program_id,
+            ),
+            accounts,
+            &[&[&account_user.key.to_bytes(), &[bump_seed]]],
+        )?;
+        account_user_pda.data.borrow_mut().copy_from_slice(&u64::MIN.to_be_bytes());
     }
 
-    // 如果现有余额不足以支付新的免租金要求（例如数据变长了），从用户账户转账补足
-    if rent_exemption > account_data.lamports() {
-        sp::program::invoke(&sp::system_instruction::transfer(account_user.key, account_data.key,
-             rent_exemption - account_data.lamports()), accounts)?;
-    }
-
-    // 如果现有余额多于免租金要求（例如数据变短了），将多余金额退还给用户
-    if rent_exemption < account_data.lamports() {
-        **account_user.lamports.borrow_mut() = account_user.lamports() + account_data.lamports()  - rent_exemption;
-        **account_data.lamports.borrow_mut() = rent_exemption;
-    }
-
-    // 调整账户数据大小并写入新数据
-    account_data.resize(data.len());
-    account_data.data.borrow_mut().copy_from_slice(data);
-
+    // Mint.
+    let mut buf = [0u8; 8];
+    buf.copy_from_slice(&account_user_pda.data.borrow());
+    let old = u64::from_be_bytes(buf);
+    buf.copy_from_slice(&data);
+    let inc = u64::from_be_bytes(buf);
+    let new = old.checked_add(inc).unwrap();
+    solana_program::msg!("铸造，之前余额: {}，之后余额: {}", old, new);
+    account_user_pda.data.borrow_mut().copy_from_slice(&new.to_be_bytes());
     Ok(())
+}
+
+pub fn process_instruction_transfer(
+    program_id: &solana_program::pubkey::Pubkey,
+    accounts: &[solana_program::account_info::AccountInfo],
+    data: &[u8],
+) -> solana_program::entrypoint::ProgramResult {
+    solana_program::msg!("开始转账");
+
+    let accounts_iter = &mut accounts.iter();
+    let account_user = solana_program::account_info::next_account_info(accounts_iter)?;
+    let account_user_pda = solana_program::account_info::next_account_info(accounts_iter)?;
+    let account_into = solana_program::account_info::next_account_info(accounts_iter)?;
+    let account_into_pda = solana_program::account_info::next_account_info(accounts_iter)?;
+    let _ = solana_program::account_info::next_account_info(accounts_iter)?; // Program system
+    let _ = solana_program::account_info::next_account_info(accounts_iter)?; // Program sysvar rent
+
+    let account_need_pda =
+        solana_program::pubkey::Pubkey::find_program_address(&[&account_user.key.to_bytes()], program_id).0;
+    assert_eq!(account_user_pda.key, &account_need_pda);
+
+    // Data account is not initialized. Create an account and write data into it.
+    if **account_into_pda.try_borrow_lamports().unwrap() == 0 {
+        let rent_exemption = solana_program::rent::Rent::get()?.minimum_balance(8);
+        let bump_seed =
+            solana_program::pubkey::Pubkey::find_program_address(&[&account_into.key.to_bytes()], program_id).1;
+        solana_program::program::invoke_signed(
+            &solana_program::system_instruction::create_account(
+                account_user.key,
+                account_into_pda.key,
+                rent_exemption,
+                8,
+                program_id,
+            ),
+            accounts,
+            &[&[&account_into.key.to_bytes(), &[bump_seed]]],
+        )?;
+        account_into_pda.data.borrow_mut().copy_from_slice(&u64::MIN.to_be_bytes());
+    }
+
+    // Transfer.
+    let mut buf = [0u8; 8];
+    buf.copy_from_slice(&account_user_pda.data.borrow());
+    let old_user = u64::from_be_bytes(buf);
+    buf.copy_from_slice(&account_into_pda.data.borrow());
+    let old_into = u64::from_be_bytes(buf);
+    buf.copy_from_slice(&data);
+    let inc = u64::from_be_bytes(buf);
+    let new_user = old_user.checked_sub(inc).unwrap();
+    let new_into = old_into.checked_add(inc).unwrap();
+    solana_program::msg!("转账账户：{} \n 接收账户: {}", account_user.key, account_into.key);
+    solana_program::msg!("转账金额: {}", inc);
+    account_user_pda.data.borrow_mut().copy_from_slice(&new_user.to_be_bytes());
+    account_into_pda.data.borrow_mut().copy_from_slice(&new_into.to_be_bytes());
+    Ok(())
+}
+
+pub fn process_instruction(
+    program_id: &solana_program::pubkey::Pubkey,
+    accounts: &[solana_program::account_info::AccountInfo],
+    data: &[u8],
+) -> solana_program::entrypoint::ProgramResult {
+    solana_program::msg!("开始执行");
+    assert!(data.len() >= 1);
+    match data[0] {
+        0x00 => process_instruction_mint(program_id, accounts, &data[1..]),
+        0x01 => process_instruction_transfer(program_id, accounts, &data[1..]),
+        _ => unreachable!(),
+    }
 }

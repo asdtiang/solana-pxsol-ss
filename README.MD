@@ -127,3 +127,9 @@ solana config set -um # For mainnet-beta
 solana config set -ud # For devnet
 solana config set -ul # For localhost
 solana config set -ut # For testnet
+
+查看特定文件的公钥：
+
+Bash
+
+solana-keygen pubkey /路径/到/你的/keypair.json
